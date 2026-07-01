@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Amiti's Garden — a garden grown by hand</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;1,9..144,500&family=Karla:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg-top:      #0d1512;
+    --bg-bottom:   #182b1e;
+    --moss:        #395c3b;
+    --leaf:        #5c8a5a;
+    --bloom-pink:  #e7a4c0;
+    --bloom-deep:  #c96f95;
+    --amber:       #e3b04b;
+    --cream:       #f1ecdd;
+    --sepia:       #9caa96;
+    --hairline:    rgba(241,236,221,0.16);
+    --panel:       #101a14;
+    --panel-edge:  #23331f;
+    --shadow:      rgba(0,0,0,0.45);
+  }
+
+  *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html,body{
+    margin:0; padding:0;
+    height:100%; width:100%;
+    overflow:hidden; overscroll-behavior:none;
+    background: radial-gradient(120% 100% at 50% 0%, var(--bg-bottom) 0%, var(--bg-top) 70%);
+    font-family:'Karla', sans-serif;
+    color: var(--cream);
+    touch-action: manipulation;
+  }
+
+  #stage{ position:relative; width:100vw; height:100vh; height:100dvh; }
+
+  canvas#garden{ position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+  /* ---------- Header ---------- */
+  .eyebrow{
+    position:absolute; top: calc(env(safe-area-inset-top,0px) + 18px); left:24px;
+    font-family:'JetBrains Mono', monospace;
+    font-size:10px; letter-spacing:0.22em; text-transform:uppercase;
+    color: var(--sepia); opacity:0.85; pointer-events:none;
+  }
+  h1.title{
+    position:absolute; top: calc(env(safe-area-inset-top,0px) + 34px); left:24px;
+    margin:0; font-family:'Fraunces', serif; font-weight:500; font-style:italic;
+    font-size: clamp(24px, 5vw, 44px); color: var(--cream);
+    letter-spacing:0.01em;
+    text-shadow: 0 4px 24px var(--shadow);
+    pointer-events:none;
+  }
+  p.subtitle{
+    position:absolute; top: calc(env(safe-area-inset-top,0px) + 34px + clamp(34px,7vw,54px)); left:25px;
+    margin:0; max-width: 320px; font-size:12.5px; line-height:1.5; color: var(--sepia);
+    pointer-events:none;
+  }
+  p.subtitle em{ color: var(--bloom-pink); font-style:italic; }
+
+  /* ---------- Porthole camera window ---------- */
+  #porthole{
+    position:absolute; top: calc(env(safe-area-inset-top,0px) + 18px); right:20px;
+    width: 150px; height:150px; border-radius:50%;
+    border: 2px solid var(--amber);
+    box-shadow: 0 0 0 6px rgba(16,26,20,0.9), 0 8px 26px var(--shadow), inset 0 0 22px rgba(0,0,0,0.55);
+    overflow:hidden; background:#08120c;
+    transition: transform 0.25s, opacity 0.25s;
+  }
+  #porthole.collapsed{ transform: scale(0.001); opacity:0; pointer-events:none; }
+  #porthole video{
+    position:absolute; top:50%; left:50%; height:100%; width:auto; min-width:100%;
+    transform: translate(-50%,-50%) scaleX(-1);
+    filter: saturate(0.85) brightness(0.9) contrast(1.05);
+    object-fit: cover;
+  }
+  #skeletonCanvas{ position:absolute; inset:0; width:100%; height:100%; transform: scaleX(-1); }
+  #portholeLabel{
+    position:absolute; left:0; right:0; bottom:6px; text-align:center;
+    font-family:'JetBrains Mono', monospace; font-size:8.5px; letter-spacing:0.16em;
+    text-transform:uppercase; color: var(--cream); opacity:0.75; pointer-events:none;
+  }
+  #portholeToggle{
+    position:absolute; top: calc(env(safe-area-inset-top,0px) + 18px + 150px + 8px); right:20px;
+    font-family:'JetBrains Mono', monospace; font-size:9px; letter-spacing:0.1em; text-transform:uppercase;
+    color: var(--sepia); background: rgba(16,26,20,0.7); border:1px solid var(--panel-edge);
+    border-radius:4px; padding:6px 9px; cursor:pointer;
+  }
+
+  /* ---------- Instrument plaque ---------- */
+  #plaque{
+    position:absolute; left:20px; bottom: calc(env(safe-area-inset-bottom,0px) + 20px); width: 280px;
+    background: linear-gradient(180deg, #142118 0%, var(--panel) 100%);
+    border: 1px solid var(--panel-edge);
+    border-radius:8px;
+    box-shadow: 0 14px 34px var(--shadow), inset 0 1px 0 rgba(255,255,255,0.03);
+    padding: 14px 16px 12px;
+  }
+  .plaque-label{
+    font-family:'JetBrains Mono', monospace; font-size:9.5px; letter-spacing:0.14em;
+    text-transform:uppercase; color: var(--sepia);
+  }
+  .gauge-wrap{ display:flex; align-items:center; gap:11px; margin-top:9px; }
+  #gaugeBud{ width:36px; height:46px; flex:0 0 auto; }
+  .gauge-readout{ flex:1; min-width:0; }
+  .ratio-number{ font-family:'JetBrains Mono', monospace; font-weight:700; font-size:23px; color: var(--cream); line-height:1; }
+  .ratio-unit{ font-size:11px; color: var(--sepia); margin-left:4px; }
+  .bar-track{ width:100%; height:6px; border-radius:3px; background: rgba(241,236,221,0.09); margin-top:7px; overflow:hidden; }
+  .bar-fill{ height:100%; width:0%; border-radius:3px;
+    background: linear-gradient(90deg, var(--leaf), var(--bloom-pink), var(--amber));
+    transition: width 0.08s linear; }
+
+  #statusLine{ margin-top:11px; font-size:11.5px; color: var(--sepia); display:flex; align-items:center; gap:8px; }
+  #statusDot{ width:7px; height:7px; border-radius:50%; background:#7a5b5b; flex:0 0 auto;
+    box-shadow: 0 0 8px rgba(0,0,0,0.4); transition: background 0.3s; }
+  #statusDot.live{ background: var(--leaf); box-shadow: 0 0 10px var(--leaf); }
+
+  .divider{ height:1px; background: var(--hairline); margin: 10px 0; }
+  #counts{ display:flex; justify-content:space-between; font-size:11.5px; color: var(--sepia); }
+  #counts b{ color: var(--cream); font-family:'JetBrains Mono', monospace; font-weight:700; }
+  #dedication{
+    margin-top:9px; font-family:'Fraunces', serif; font-style:italic; font-size:11.5px;
+    color: var(--bloom-pink); opacity:0.85; text-align:right;
+  }
+
+  /* ---------- Controls ---------- */
+  #controls{
+    position:absolute; right:20px; bottom: calc(env(safe-area-inset-bottom,0px) + 20px);
+    display:flex; flex-direction:column; align-items:flex-end; gap:9px;
+  }
+  button.ctl{
+    font-family:'Karla', sans-serif; font-weight:700; font-size:12px; letter-spacing:0.03em;
+    color: var(--cream); background: rgba(16,26,20,0.88);
+    border: 1px solid var(--panel-edge); border-radius:6px;
+    padding: 11px 16px; cursor:pointer; min-width:178px; text-align:center;
+    transition: border-color 0.2s, transform 0.15s, background 0.2s;
+    -webkit-user-select:none; user-select:none;
+  }
+  button.ctl:hover{ border-color: var(--amber); background: rgba(28,42,30,0.95); }
+  button.ctl:active{ transform: scale(0.96); }
+  button.ctl.primary{ background: linear-gradient(180deg, #4c7550, #395c3b); border-color: #4c7550; }
+  button.ctl.primary:hover{ border-color: var(--amber); }
+  button.ctl.toggled{ border-color: var(--amber); color: var(--amber); }
+  button.ctl:disabled{ opacity:0.4; cursor:default; }
+
+  #hint{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    text-align:center; max-width:min(420px, 86vw); font-family:'Fraunces', serif; font-style:italic;
+    font-size: clamp(16px,4vw,20px); color: var(--sepia); line-height:1.6; pointer-events:none;
+    transition: opacity 0.5s;
+  }
+  #hint span{ display:block; font-family:'JetBrains Mono', monospace; font-style:normal;
+    font-size:10.5px; letter-spacing:0.14em; text-transform:uppercase; margin-top:10px; color: var(--sepia); opacity:0.7; }
+
+  /* ---------- Bloom message toast ---------- */
+  #bloomToast{
+    position:absolute; left:50%; top: calc(env(safe-area-inset-top,0px) + 26px);
+    transform: translate(-50%,-14px);
+    font-family:'Fraunces', serif; font-style:italic; font-weight:500;
+    font-size: clamp(15px, 3.4vw, 20px); color: var(--cream);
+    background: rgba(16,26,20,0.82); border:1px solid var(--panel-edge);
+    padding: 10px 22px; border-radius:999px; white-space:nowrap;
+    box-shadow: 0 10px 30px var(--shadow);
+    opacity:0; pointer-events:none; transition: opacity 0.5s, transform 0.5s;
+    z-index:5;
+  }
+  #bloomToast.show{ opacity:1; transform: translate(-50%,0); }
+
+  /* ---------- Mobile layout ---------- */
+  @media (max-width: 720px){
+    p.subtitle{ display:none; }
+    #porthole{ width:100px; height:100px; top: calc(env(safe-area-inset-top,0px) + 14px); right:14px; }
+    #portholeToggle{ display:none; }
+    h1.title{ font-size: clamp(20px, 6vw, 30px); }
+    .eyebrow{ top: calc(env(safe-area-inset-top,0px) + 12px); left:16px; }
+    h1.title{ left:16px; top: calc(env(safe-area-inset-top,0px) + 26px); }
+
+    #plaque{ left:12px; right:12px; bottom: calc(env(safe-area-inset-bottom,0px) + 78px);
+      width:auto; padding:11px 13px 10px; }
+    #dedication{ text-align:left; }
+
+    #controls{
+      left:12px; right:12px; bottom: calc(env(safe-area-inset-bottom,0px) + 12px);
+      flex-direction:row; align-items:stretch; gap:8px;
+    }
+    button.ctl{ flex:1; min-width:0; padding:12px 6px; font-size:11px; }
+  }
+
+  @media (max-width: 380px){
+    #plaque{ bottom: calc(env(safe-area-inset-bottom,0px) + 92px); }
+  }
+
+  .visually-hidden{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <canvas id="garden"></canvas>
+
+  <div class="eyebrow">A Garden of Two · No.02</div>
+  <h1 class="title">Amiti's Garden</h1>
+  <p class="subtitle">Pinch your thumb and index finger, then spread them — every flower in the garden grows <em>together</em>, in your hand.</p>
+
+  <div id="bloomToast"></div>
+
+  <div id="porthole">
+    <video id="video" playsinline autoplay muted></video>
+    <canvas id="skeletonCanvas"></canvas>
+    <div id="portholeLabel">Live feed</div>
+  </div>
+  <button id="portholeToggle">Hide preview</button>
+
+  <div id="plaque">
+    <div class="plaque-label">Growth Gauge</div>
+    <div class="gauge-wrap">
+      <svg id="gaugeBud" viewBox="0 0 40 52"></svg>
+      <div class="gauge-readout">
+        <span class="ratio-number" id="ratioNumber">0.00</span><span class="ratio-unit">span ratio</span>
+        <div class="bar-track"><div class="bar-fill" id="barFill"></div></div>
+      </div>
+    </div>
+    <div id="statusLine"><span id="statusDot"></span><span id="statusText">Camera not started</span></div>
+    <div class="divider"></div>
+    <div id="counts"><span>Full blooms</span><b id="bloomCount">0</b></div>
+    <div id="dedication">grown with love, for Amiti 🌸</div>
+  </div>
+
+  <div id="controls">
+    <button class="ctl primary" id="startBtn">Start camera</button>
+    <button class="ctl" id="skeletonBtn">Skeleton: on</button>
+    <button class="ctl" id="resetBtn">Reset garden</button>
+  </div>
+
+  <div id="hint">
+    Grant camera access, then hold up<br>your thumb and index finger.
+    <span>Waiting for camera</span>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils@0.3.1675466124/drawing_utils.js" crossorigin="anonymous"></script>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============================================================
+     DEVICE DETECTION
+  ============================================================ */
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || Math.min(window.innerWidth, window.innerHeight) < 560;
+
+  /* ============================================================
+     CANVAS / DOM SETUP
+  ============================================================ */
+  const canvas = document.getElementById('garden');
+  const ctx = canvas.getContext('2d');
+  const video = document.getElementById('video');
+  const skeletonCanvas = document.getElementById('skeletonCanvas');
+  const skeletonCtx = skeletonCanvas.getContext('2d');
+
+  const startBtn = document.getElementById('startBtn');
+  const skeletonBtn = document.getElementById('skeletonBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const portholeToggle = document.getElementById('portholeToggle');
+  const porthole = document.getElementById('porthole');
+  const ratioNumber = document.getElementById('ratioNumber');
+  const barFill = document.getElementById('barFill');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const bloomCountEl = document.getElementById('bloomCount');
+  const hint = document.getElementById('hint');
+  const hintSub = hint.querySelector('span');
+  const gaugeBud = document.getElementById('gaugeBud');
+  const bloomToast = document.getElementById('bloomToast');
+
+  let W = 0, H = 0, groundY = 0, DPR = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+
+  function resize(){
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = W * DPR; canvas.height = H * DPR;
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    groundY = H * 0.84;
+    skeletonCanvas.width = skeletonCanvas.clientWidth;
+    skeletonCanvas.height = skeletonCanvas.clientHeight;
+  }
+
+  /* ============================================================
+     PALETTES  (flower species)
+  ============================================================ */
+  const PALETTES = [
+    { name:'rose',      petal:['#f4c3d8','#e7a4c0','#c96f95'], center:'#e3b04b', leaf:'#5c8a5a' },
+    { name:'sunflower', petal:['#ffe08a','#f3c14b','#d99a2b'], center:'#6b3e26', leaf:'#4f7d4a' },
+    { name:'lavender',  petal:['#d6c4ea','#b79bd6','#8f6bb8'], center:'#f1ecdd', leaf:'#5c8a5a' },
+    { name:'poppy',     petal:['#f2907c','#e2573f','#b8392a'], center:'#2b1c14', leaf:'#4c6e46' },
+    { name:'daisy',     petal:['#ffffff','#f1ecdd','#d9d2bd'], center:'#e3b04b', leaf:'#5c8a5a' },
+    { name:'iris',      petal:['#8fb3e0','#6a8fd1','#4a63a8'], center:'#e3b04b', leaf:'#3f6b4a' }
+  ];
+  function randomPalette(excludeRose){
+    const pool = excludeRose ? PALETTES.slice(1) : PALETTES;
+    return pool[Math.floor(Math.random()*pool.length)];
+  }
+
+  /* ============================================================
+     HAND TRACKING STATE
+  ============================================================ */
+  let handDetected = false;
+  let targetGrowth = 0;
+  let smoothRatio = 0;
+  let cameraStarted = false;
+  let showSkeleton = true;
+  let lastFrameTime = performance.now();
+
+  const MIN_RATIO = 0.18;
+  const MAX_RATIO = 1.35;
+
+  function dist(a, b){
+    const dx = a.x - b.x, dy = a.y - b.y, dz = (a.z||0) - (b.z||0);
+    return Math.sqrt(dx*dx + dy*dy + dz*dz);
+  }
+
+  function onResults(results){
+    skeletonCtx.save();
+    skeletonCtx.clearRect(0,0,skeletonCanvas.width, skeletonCanvas.height);
+
+    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0){
+      const lm = results.multiHandLandmarks[0];
+      handDetected = true;
+
+      const thumbTip = lm[4], indexTip = lm[8], wrist = lm[0], middleMcp = lm[9];
+      const pinchDist = dist(thumbTip, indexTip);
+      const handScale = Math.max(0.001, dist(wrist, middleMcp));
+      const ratio = pinchDist / handScale;
+
+      smoothRatio += (ratio - smoothRatio) * 0.25;
+      const g = (smoothRatio - MIN_RATIO) / (MAX_RATIO - MIN_RATIO);
+      targetGrowth = Math.min(1, Math.max(0, g));
+
+      if (showSkeleton && window.drawConnectors && window.HAND_CONNECTIONS){
+        drawConnectors(skeletonCtx, lm, HAND_CONNECTIONS, { color: 'rgba(231,164,192,0.85)', lineWidth: 2 });
+        drawLandmarks(skeletonCtx, lm, { color: 'rgba(227,176,75,0.95)', lineWidth: 1, radius: 2.2 });
+      }
+    } else {
+      handDetected = false;
+      targetGrowth *= 0.94;
+    }
+    skeletonCtx.restore();
+  }
+
+  /* ============================================================
+     PARTICLES  (pollen + celebratory hearts)
+  ============================================================ */
+  let particles = [];
+  function spawnHeartBurst(x, y, color, count){
+    for (let i=0;i<count;i++){
+      const angle = Math.random()*Math.PI*2;
+      const speed = 0.8 + Math.random()*2.0;
+      particles.push({
+        x, y, vx: Math.cos(angle)*speed, vy: Math.sin(angle)*speed - 0.9,
+        life: 1, decay: 0.007 + Math.random()*0.01,
+        size: 3 + Math.random()*3.5, color, heart:true, spin: Math.random()*Math.PI*2
+      });
+    }
+  }
+  function spawnPollen(x, y, color){
+    particles.push({
+      x: x + (Math.random()*16-8), y: y + (Math.random()*6-3),
+      vx: (Math.random()*0.4-0.2), vy: -0.3 - Math.random()*0.3,
+      life: 1, decay: 0.006 + Math.random()*0.006,
+      size: 1 + Math.random()*1.7, color, heart:false
+    });
+  }
+  function updateParticles(dt){
+    for (let i = particles.length-1; i>=0; i--){
+      const p = particles[i];
+      p.x += p.vx * dt * 60; p.y += p.vy * dt * 60;
+      p.vy += 0.012 * dt * 60 * 0.05;
+      p.life -= p.decay * dt * 60;
+      if (p.life <= 0) particles.splice(i,1);
+    }
+  }
+  function drawHeart(g, size){
+    g.beginPath();
+    g.moveTo(0, size*0.32);
+    g.bezierCurveTo(size*0.5, -size*0.35, size*1.1, size*0.18, 0, size*0.9);
+    g.bezierCurveTo(-size*1.1, size*0.18, -size*0.5, -size*0.35, 0, size*0.32);
+    g.closePath();
+  }
+  function drawParticles(){
+    for (const p of particles){
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      if (p.heart){
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.spin*0.15);
+        drawHeart(ctx, p.size);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ============================================================
+     FLOWER DRAWING
+  ============================================================ */
+  function easeOutBack(t){
+    const c1 = 1.4, c3 = c1 + 1;
+    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+  }
+  function clamp01(v){ return Math.min(1, Math.max(0, v)); }
+
+  function petalPath(g, len, wid){
+    g.beginPath();
+    g.moveTo(0,0);
+    g.bezierCurveTo(wid, -len*0.32, wid*0.9, -len*0.78, 0, -len);
+    g.bezierCurveTo(-wid*0.9, -len*0.78, -wid, -len*0.32, 0, 0);
+    g.closePath();
+  }
+  function leafPath(g, len, wid){
+    g.beginPath();
+    g.moveTo(0,0);
+    g.quadraticCurveTo(wid, -len*0.5, 0, -len);
+    g.quadraticCurveTo(-wid, -len*0.5, 0, 0);
+    g.closePath();
+  }
+  function drawStem(x0, y0, height, sway, thickness, color){
+    ctx.strokeStyle = color;
+    ctx.lineWidth = thickness;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    const midX = x0 + sway * 0.6;
+    const midY = y0 - height * 0.55;
+    const topX = x0 + sway;
+    const topY = y0 - height;
+    ctx.quadraticCurveTo(midX, midY, topX, topY);
+    ctx.stroke();
+    return { x: topX, y: topY };
+  }
+
+  function drawFlower(f, t){
+    const growth = f.g;
+    if (growth <= 0.001) return null;
+    const maxHeight = 200 * f.scale;
+    const stemHeight = maxHeight * growth;
+    const sway = Math.sin(t*0.9 + f.phase) * (9 + growth*7);
+    const thickness = 5 * f.scale * (0.5 + growth*0.5);
+
+    const stemTop = drawStem(f.x, groundY, stemHeight, sway, thickness, f.palette.leaf);
+
+    const leafGrowth = clamp01((growth - 0.12) / 0.5);
+    if (leafGrowth > 0){
+      [0.38, 0.66].forEach((pos, i)=>{
+        const sides = [1,-1];
+        const ly = groundY - stemHeight * pos;
+        const lx = f.x + sway * pos;
+        const size = 30 * f.scale * easeOutBack(leafGrowth);
+        ctx.save();
+        ctx.translate(lx, ly);
+        ctx.rotate(sides[i] * (0.9 + Math.sin(t*0.7+f.phase+i)*0.08));
+        ctx.scale(sides[i], 1);
+        leafPath(ctx, size, size*0.42);
+        const grad = ctx.createLinearGradient(0,0,0,-size);
+        grad.addColorStop(0, f.palette.leaf);
+        grad.addColorStop(1, '#7fae72');
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    const bloomGrowth = clamp01((growth - 0.42) / 0.58);
+    if (bloomGrowth > 0){
+      const bScale = easeOutBack(bloomGrowth) * f.scale;
+      const petalCount = 8;
+      const petalLen = 27 * bScale;
+      const petalWid = 12 * bScale;
+      const cx = stemTop.x, cy = stemTop.y;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      const wobble = Math.sin(t*1.3 + f.phase) * 0.05;
+      for (let i=0;i<petalCount;i++){
+        const angle = (i / petalCount) * Math.PI * 2 + wobble;
+        ctx.save();
+        ctx.rotate(angle);
+        petalPath(ctx, petalLen, petalWid);
+        const pg = ctx.createLinearGradient(0,0,0,-petalLen);
+        pg.addColorStop(0, f.palette.petal[2]);
+        pg.addColorStop(0.55, f.palette.petal[1]);
+        pg.addColorStop(1, f.palette.petal[0]);
+        ctx.fillStyle = pg;
+        ctx.globalAlpha = 0.5 + bloomGrowth*0.5;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.arc(0,0, 8*bScale, 0, Math.PI*2);
+      ctx.fillStyle = f.palette.center;
+      ctx.fill();
+      for (let i=0;i<6;i++){
+        const a = (i/6)*Math.PI*2 + t*0.4;
+        const r = 3.8*bScale;
+        ctx.beginPath();
+        ctx.arc(Math.cos(a)*r, Math.sin(a)*r, 1*bScale, 0, Math.PI*2);
+        ctx.fillStyle = 'rgba(255,255,255,0.55)';
+        ctx.fill();
+      }
+      ctx.restore();
+
+      if (bloomGrowth > 0.9 && Math.random() < (f.feature ? 0.09 : 0.035)){
+        spawnPollen(cx, cy, f.palette.center);
+      }
+      return { x: cx, y: cy, bloomGrowth };
+    }
+    return { x: stemTop.x, y: stemTop.y, bloomGrowth: 0 };
+  }
+
+  /* ============================================================
+     GARDEN — every flower is always live & controlled together
+  ============================================================ */
+  let flowers = [];
+  function buildGarden(){
+    flowers = [];
+    let count;
+    if (W < 420) count = 4;
+    else if (W < 720) count = 5;
+    else if (W < 1100) count = 7;
+    else count = 9;
+
+    const margin = W < 420 ? 46 : 80;
+    const usable = W - margin*2;
+    const featureIndex = Math.floor(count/2);
+
+    for (let i=0;i<count;i++){
+      const xFrac = count === 1 ? 0.5 : i/(count-1);
+      const isFeature = i === featureIndex;
+      flowers.push({
+        x: margin + usable*xFrac + (Math.random()*10-5),
+        phase: Math.random()*Math.PI*2,
+        palette: isFeature ? PALETTES[0] : randomPalette(true),
+        scale: isFeature ? 1.18 : (0.72 + Math.random()*0.28),
+        speedVar: isFeature ? 6.0 : (3.2 + Math.random()*2.6),
+        g: 0,
+        feature: isFeature
+      });
+    }
+  }
+
+  let resizeTimer = null;
+  function handleResize(){
+    resize();
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(buildGarden, 120);
+  }
+  window.addEventListener('resize', handleResize);
+  window.addEventListener('orientationchange', handleResize);
+  resize();
+  buildGarden();
+
+  /* ============================================================
+     GAUGE BUD
+  ============================================================ */
+  function renderGaugeBud(growth){
+    const fillH = 42 * growth;
+    const fillY = 46 - fillH;
+    gaugeBud.innerHTML = `
+      <defs>
+        <clipPath id="budClip"><path d="M20 2 C30 2 36 14 36 26 C36 40 29 50 20 50 C11 50 4 40 4 26 C4 14 10 2 20 2 Z"/></clipPath>
+      </defs>
+      <path d="M20 2 C30 2 36 14 36 26 C36 40 29 50 20 50 C11 50 4 40 4 26 C4 14 10 2 20 2 Z"
+            fill="none" stroke="#3a4a3c" stroke-width="1.5"/>
+      <g clip-path="url(#budClip)">
+        <rect x="0" y="${fillY}" width="40" height="${fillH}" fill="url(#budGrad)"/>
+      </g>
+      <linearGradient id="budGrad" x1="0" y1="1" x2="0" y2="0">
+        <stop offset="0%" stop-color="#5c8a5a"/>
+        <stop offset="55%" stop-color="#e7a4c0"/>
+        <stop offset="100%" stop-color="#e3b04b"/>
+      </linearGradient>
+    `;
+  }
+
+  /* ============================================================
+     BACKGROUND AMBIENCE
+  ============================================================ */
+  let fireflies = [];
+  function buildFireflies(){
+    fireflies = [];
+    const n = isMobile ? 12 : 22;
+    for (let i=0;i<n;i++){
+      fireflies.push({
+        x: Math.random()*W, y: Math.random()*H*0.65,
+        r: 0.6 + Math.random()*1.3, phase: Math.random()*Math.PI*2,
+        speed: 0.15 + Math.random()*0.25
+      });
+    }
+  }
+  buildFireflies();
+  window.addEventListener('resize', ()=>{ clearTimeout(resizeTimer); setTimeout(buildFireflies, 130); });
+
+  function drawBackground(t){
+    const g = ctx.createLinearGradient(0,0,0,H);
+    g.addColorStop(0, '#0d1512');
+    g.addColorStop(1, '#182b1e');
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,W,H);
+
+    for (const f of fireflies){
+      const alpha = 0.35 + Math.sin(t*f.speed*3 + f.phase)*0.35;
+      ctx.beginPath();
+      ctx.arc(f.x + Math.sin(t*f.speed+f.phase)*14, f.y + Math.cos(t*f.speed*0.8+f.phase)*10, f.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(227,176,75,${Math.max(0,alpha)})`;
+      ctx.fill();
+    }
+
+    const gg = ctx.createLinearGradient(0, groundY-6, 0, H);
+    gg.addColorStop(0, '#213a26');
+    gg.addColorStop(1, '#0c1610');
+    ctx.fillStyle = gg;
+    ctx.fillRect(0, groundY, W, H-groundY);
+
+    ctx.strokeStyle = 'rgba(241,236,221,0.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, groundY); ctx.lineTo(W, groundY);
+    ctx.stroke();
+  }
+
+  /* ============================================================
+     CELEBRATION MESSAGES
+  ============================================================ */
+  const MESSAGES = [
+    'For Amiti 🌸',
+    'Every bloom, grown for you',
+    'A garden that only grows for Amiti',
+    'Full bloom — just like that smile',
+    'Grown with love, one pinch at a time'
+  ];
+  let msgIndex = 0;
+  let toastTimer = null;
+  function showToast(){
+    bloomToast.textContent = MESSAGES[msgIndex % MESSAGES.length];
+    msgIndex++;
+    bloomToast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(()=> bloomToast.classList.remove('show'), 2600);
+  }
+
+  let bloomCount = 0;
+  let celebrationState = 'idle'; // idle -> armed -> cooling
+  let holdTimer = 0;
+
+  /* ============================================================
+     MAIN LOOP
+  ============================================================ */
+  function loop(now){
+    const dt = Math.min(0.05, (now - lastFrameTime)/1000);
+    lastFrameTime = now;
+    const t = now/1000;
+
+    drawBackground(t);
+
+    let allNearFull = true;
+    let anyBloomed = false;
+    for (const f of flowers){
+      f.g += (targetGrowth - f.g) * clamp01(dt * f.speedVar);
+      if (f.g < 0.9) allNearFull = false;
+      const info = drawFlower(f, t);
+      if (info && info.bloomGrowth > 0.15) anyBloomed = true;
+    }
+
+    updateParticles(dt);
+    drawParticles();
+
+    // celebration state machine
+    if (celebrationState === 'idle'){
+      if (handDetected && allNearFull){
+        holdTimer += dt;
+        if (holdTimer > 1.0){
+          bloomCount++;
+          bloomCountEl.textContent = String(bloomCount);
+          for (const f of flowers){
+            const cx = f.x + Math.sin(t*0.9+f.phase)*10;
+            const cy = groundY - 200*f.scale*f.g;
+            spawnHeartBurst(cx, cy, f.palette.center, f.feature ? 16 : 8);
+          }
+          showToast();
+          celebrationState = 'cooling';
+          holdTimer = 0;
+        }
+      } else {
+        holdTimer = Math.max(0, holdTimer - dt*2);
+      }
+    } else if (celebrationState === 'cooling'){
+      if (targetGrowth < 0.4) celebrationState = 'idle';
+    }
+
+    // UI updates
+    ratioNumber.textContent = smoothRatio.toFixed(2);
+    const avgGrowth = flowers.length ? flowers.reduce((s,f)=>s+f.g,0)/flowers.length : 0;
+    barFill.style.width = (avgGrowth*100).toFixed(0) + '%';
+    renderGaugeBud(avgGrowth);
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  /* ============================================================
+     CAMERA / MEDIAPIPE  (manual getUserMedia for mobile control)
+  ============================================================ */
+  let hands, stream, frameSkipCounter = 0;
+
+  async function startCamera(){
+    if (cameraStarted) return;
+    startBtn.disabled = true;
+    startBtn.textContent = 'Starting…';
+    statusText.textContent = 'Requesting camera access…';
+
+    try{
+      if (typeof Hands === 'undefined'){
+        throw new Error('MediaPipe scripts failed to load (check internet connection or ad/tracker blockers)');
+      }
+      const constraints = {
+        video: {
+          facingMode: 'user',
+          width:  { ideal: isMobile ? 480 : 640 },
+          height: { ideal: isMobile ? 360 : 480 }
+        },
+        audio: false
+      };
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
+      video.srcObject = stream;
+      video.setAttribute('playsinline', 'true');
+      video.setAttribute('muted', 'true');
+      await video.play();
+
+      hands = new Hands({
+        locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/${file}`
+      });
+      hands.setOptions({
+        maxNumHands: 1,
+        modelComplexity: isMobile ? 0 : 1,
+        minDetectionConfidence: 0.7,
+        minTrackingConfidence: 0.55
+      });
+      hands.onResults(onResults);
+      await hands.initialize();
+
+      detectFrame();
+
+      cameraStarted = true;
+      startBtn.textContent = 'Camera live';
+      statusDot.classList.add('live');
+      statusText.textContent = 'Watching for your hand…';
+      hint.style.opacity = '0';
+      setTimeout(()=>{ hint.style.display='none'; }, 550);
+    } catch (err){
+      console.error(err);
+      startBtn.disabled = false;
+      startBtn.textContent = 'Start camera';
+      statusText.textContent = 'Error: ' + (err && err.message ? err.message : 'camera or tracking unavailable');
+      hintSub.textContent = 'Check camera permission, HTTPS, and your internet connection.';
+    }
+  }
+
+  let detectionBusy = false;
+  async function detectFrame(){
+    if (!detectionBusy && video.readyState >= 2){
+      frameSkipCounter++;
+      // on mobile, run detection every other frame to save battery/CPU
+      if (!isMobile || frameSkipCounter % 2 === 0){
+        detectionBusy = true;
+        try{
+          await hands.send({ image: video });
+        } catch (err){
+          console.error('Hand detection frame error:', err);
+        }
+        detectionBusy = false;
+      }
+    }
+    requestAnimationFrame(detectFrame);
+  }
+
+  startBtn.addEventListener('click', startCamera);
+
+  skeletonBtn.addEventListener('click', ()=>{
+    showSkeleton = !showSkeleton;
+    skeletonBtn.textContent = 'Skeleton: ' + (showSkeleton ? 'on' : 'off');
+    skeletonBtn.classList.toggle('toggled', !showSkeleton);
+    if (!showSkeleton) skeletonCtx.clearRect(0,0,skeletonCanvas.width, skeletonCanvas.height);
+  });
+
+  portholeToggle.addEventListener('click', ()=>{
+    porthole.classList.toggle('collapsed');
+    portholeToggle.textContent = porthole.classList.contains('collapsed') ? 'Show preview' : 'Hide preview';
+  });
+
+  resetBtn.addEventListener('click', ()=>{
+    bloomCount = 0;
+    bloomCountEl.textContent = '0';
+    particles = [];
+    celebrationState = 'idle';
+    holdTimer = 0;
+    buildGarden();
+  });
+
+  setInterval(()=>{
+    if (!cameraStarted) return;
+    statusText.textContent = handDetected ? 'Hand detected — grow together' : 'Show your hand to the camera';
+  }, 400);
+
+  document.addEventListener('touchmove', function(e){
+    if (e.scale !== undefined && e.scale !== 1) e.preventDefault();
+  }, { passive:false });
+
+})();
+</script>
+</body>
+</html>
